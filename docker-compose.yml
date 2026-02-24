@@ -1,0 +1,38 @@
+services:
+  app:
+    build: .
+    container_name: department_api
+    ports:
+      - "8000:8000"
+    environment:
+      # Внутри Docker сеть 'db' доступна по имени сервиса.
+      # Мы переопределяем localhost на db.
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/department_db
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # Hot-Reload: монтируем текущую папку внутрь контейнера
+      - .:/app
+    # command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  db:
+    image: postgres:15-alpine
+    container_name: department_db
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=department_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # Проверка здоровья: пингуем БД каждые 5 секунд
+      test: ["CMD-SHELL", "pg_isready -U postgres -d department_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
